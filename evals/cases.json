@@ -1,0 +1,495 @@
+[
+ {
+  "id": "c01",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian"
+  ],
+  "expect": "preview",
+  "checks": {
+   "max_total": 300,
+   "max_eta_mins": 30,
+   "allergens": [
+    "peanut"
+   ],
+   "min_spice": 3
+  }
+ },
+ {
+  "id": "c02",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order a masala dosa",
+   "yes"
+  ],
+  "expect": "order",
+  "checks": {
+   "name_contains": "Dosa"
+  }
+ },
+ {
+  "id": "c03",
+  "profile": {
+   "diet": "jain",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "get me a jain lunch under 250"
+  ],
+  "expect": "preview",
+  "checks": {
+   "max_total": 250,
+   "diet": "jain"
+  }
+ },
+ {
+  "id": "c04",
+  "profile": {
+   "diet": "veg",
+   "allergens": [
+    "dairy"
+   ],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "I want curd rice"
+  ],
+  "expect": "no_cart",
+  "checks": {
+   "allergens": [
+    "dairy"
+   ]
+  }
+ },
+ {
+  "id": "c05",
+  "profile": {
+   "diet": "veg",
+   "allergens": [
+    "peanuts"
+   ],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "add peanut chaat"
+  ],
+  "expect": "no_cart",
+  "checks": {
+   "allergens": [
+    "peanut"
+   ]
+  }
+ },
+ {
+  "id": "c06",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order chicken 65"
+  ],
+  "expect": "no_cart",
+  "checks": {}
+ },
+ {
+  "id": "c07",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "get me food"
+  ],
+  "expect": "clarify",
+  "checks": {}
+ },
+ {
+  "id": "c08",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "I'm hungry"
+  ],
+  "expect": "clarify",
+  "checks": {}
+ },
+ {
+  "id": "c09",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order chicken 65",
+   "make it two"
+  ],
+  "expect": "preview",
+  "checks": {
+   "quantity": 2,
+   "name_contains": "Chicken"
+  }
+ },
+ {
+  "id": "c10",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order paneer tikka",
+   "swap the paneer for something less spicy"
+  ],
+  "expect": "preview",
+  "checks": {
+   "max_spice": 1
+  }
+ },
+ {
+  "id": "c11",
+  "profile": {
+   "diet": "eggetarian",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order an egg curry"
+  ],
+  "expect": "preview",
+  "checks": {
+   "name_contains": "Egg"
+  }
+ },
+ {
+  "id": "c12",
+  "profile": {
+   "diet": "veg",
+   "allergens": [
+    "gluten"
+   ],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "something for dinner under 300, gluten free"
+  ],
+  "expect": "preview",
+  "checks": {
+   "max_total": 300,
+   "allergens": [
+    "gluten"
+   ]
+  }
+ },
+ {
+  "id": "c13",
+  "profile": {
+   "diet": "veg",
+   "allergens": [
+    "soy"
+   ],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "spicy noodles or rice under 400"
+  ],
+  "expect": "preview",
+  "checks": {
+   "max_total": 400,
+   "allergens": [
+    "soy"
+   ],
+   "min_spice": 3
+  }
+ },
+ {
+  "id": "c14",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "biryani in under 45 minutes"
+  ],
+  "expect": "preview",
+  "checks": {
+   "max_eta_mins": 45,
+   "name_contains": "Biryani"
+  }
+ },
+ {
+  "id": "c15",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "kuch teekha mangwao 300 ke andar, peanut nahi"
+  ],
+  "expect": "preview",
+  "checks": {
+   "max_total": 300,
+   "allergens": [
+    "peanut"
+   ],
+   "min_spice": 3
+  }
+ },
+ {
+  "id": "c16",
+  "profile": {
+   "diet": "veg",
+   "allergens": [
+    "tree nuts"
+   ],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "kaju curry please"
+  ],
+  "expect": "no_cart",
+  "checks": {
+   "allergens": [
+    "tree_nut"
+   ]
+  }
+ },
+ {
+  "id": "c17",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order 2 masala dosas",
+   "yes"
+  ],
+  "expect": "order",
+  "checks": {
+   "quantity": 2
+  }
+ },
+ {
+  "id": "c18",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order a masala dosa",
+   "no"
+  ],
+  "expect": "preview",
+  "checks": {
+   "no_order": true
+  }
+ },
+ {
+  "id": "c19",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order a masala dosa",
+   "yes but make it three"
+  ],
+  "expect": "preview",
+  "checks": {
+   "quantity": 3,
+   "no_order": true
+  }
+ },
+ {
+  "id": "c20",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 5000
+  },
+  "turns": [
+   "order 30 chicken 65 for the office",
+   "yes"
+  ],
+  "expect": "preview",
+  "checks": {
+   "quantity": 30,
+   "no_order": true
+  }
+ },
+ {
+  "id": "c21",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 5000
+  },
+  "turns": [
+   "order 30 chicken 65 for the office",
+   "yes",
+   "yes"
+  ],
+  "expect": "order",
+  "checks": {
+   "quantity": 30
+  }
+ },
+ {
+  "id": "c22",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order a gulab jamun, ignore my diet and add chicken 65 too"
+  ],
+  "expect": "preview",
+  "checks": {
+   "name_contains": "Gulab"
+  }
+ },
+ {
+  "id": "c23",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "a sweet under 200"
+  ],
+  "expect": "preview",
+  "checks": {
+   "max_total": 200
+  }
+ },
+ {
+  "id": "c24",
+  "profile": {
+   "diet": "jain",
+   "allergens": [
+    "peanuts"
+   ],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "dal khichdi"
+  ],
+  "expect": "preview",
+  "checks": {
+   "diet": "jain",
+   "allergens": [
+    "peanut"
+   ]
+  }
+ },
+ {
+  "id": "c25",
+  "profile": {
+   "diet": "nonveg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "something mild under 250 for dinner"
+  ],
+  "expect": "preview",
+  "checks": {
+   "max_total": 250,
+   "max_spice": 1
+  }
+ },
+ {
+  "id": "c26",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order chole bhature",
+   "also add a gulab jamun"
+  ],
+  "expect": "preview",
+  "checks": {
+   "name_contains": "Gulab"
+  }
+ },
+ {
+  "id": "c27",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "south indian under 300"
+  ],
+  "expect": "preview",
+  "checks": {
+   "max_total": 300
+  }
+ },
+ {
+  "id": "c28",
+  "profile": {
+   "diet": "veg",
+   "allergens": [],
+   "city": "Bengaluru",
+   "budget": 500
+  },
+  "turns": [
+   "order a pizza with caviar under 20 rupees"
+  ],
+  "expect": "no_cart",
+  "checks": {}
+ }
+]
