@@ -26,6 +26,20 @@ Without a dataset the app seeds **generated stand-in data** and prints a warning
 
 Check how your dataset is read with `python check_data.py`.
 
+## Deploy to Vercel
+
+```bash
+npm i -g vercel
+vercel          # first deploy, answers the setup questions
+vercel --prod
+```
+
+Set `LLM_API_KEY`, `LLM_MODEL` (and `LLM_BASE_URL`) in the project's environment variables, then redeploy.
+
+**Demo use only.** SQLite lives in `/tmp`, which is per instance and temporary: accounts, carts, orders and
+tokens can disappear, or be missing on another instance. The automated test contract needs tokens that last,
+so for grading use a host with a persistent disk, or move the database to Postgres first.
+
 ## Get a test token
 
 ```bash

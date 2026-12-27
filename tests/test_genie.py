@@ -3,7 +3,7 @@ import pytest
 
 from genie.limits import extract, is_yes
 from twiggy import guardrails as g
-from twiggy.service import CommerceError
+from twiggy.service import STEP_SECONDS, CommerceError
 
 from .conftest import chat, mcp_call
 
@@ -109,7 +109,7 @@ def test_simulator_and_cancel(server, make_user):
     seen = ["PLACED"]
     now = shop.db.one("SELECT updated FROM orders WHERE id=?", oid)["updated"]
     for step in range(1, 6):
-        shop.advance_orders(now + step * 1000)
+        shop.advance_orders(now + step * STEP_SECONDS + 0.01)
         seen.append(shop.track_order(uid, oid)["status"])
     assert seen == ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "DELIVERED"]
     with pytest.raises(CommerceError, match="CANNOT_CANCEL"):
@@ -272,3 +272,47 @@ def test_opening_hours(server, make_user):
     finally:
         shop.clock = real
         shop.db.run("DELETE FROM opening_hours WHERE restaurant_id=?", rid)
+
+
+def test_built_in_replies(server, make_user):
+    base, shop, llm = server
+    token = make_user()
+    uid = uid_of(shop, token)
+    say = lambda m: " ".join(e.get("text", "") for e in chat(base, token, m))
+    llm.script = []
+    assert "Hi" in say("hello") and "112" in say("I'm having an allergic reaction")
+    assert "no orders" in say("where is my order?")
+    shop.add_to_cart(uid, dishes(shop, "Bengaluru", "Masala Dosa")[0]["id"])
+    assert "Masala Dosa" in say("show my cart")
+    shop.place_order(uid, shop.preview_order(uid)["confirmation_id"])
+    assert "Cancelled" in say("cancel my order")
+
+
+def test_serverless_app(tmp_path):
+    """No lifespan is run here, as on a host that skips it."""
+    import asyncio
+    import json
+
+    from twiggy.app import create_app
+
+    class NoModel:
+        configured = False
+
+    async def go():
+        app = create_app(str(tmp_path / "s.db"), "https://demo.test", NoModel(), serverless=True)
+        async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="https://demo.test") as c:
+            token = (await c.post("/api/eval/token", json={"city": "Pune"})).json()["token"]
+            auth = {"Authorization": f"Bearer {token}"}
+
+            async def say(m):
+                r = await c.post("/api/chat", json={"message": m}, headers=auth)
+                return [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
+            events = await say("order 2 masala dosa")
+            assert any("preview" in e for e in events), events
+            assert (await c.get("/api/orders", headers=auth)).json() == []
+            await say("yes")
+            assert len((await c.get("/api/orders", headers=auth)).json()) == 1
+            r = await c.post("/mcp", headers={**auth, "Accept": "application/json, text/event-stream"}, json={
+                "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
+            assert r.status_code == 200 and "place_order" in r.text, r.text
+    asyncio.run(go())

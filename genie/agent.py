@@ -12,7 +12,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from twiggy.guardrails import HIGH_VALUE_LIMIT
 
-from . import limits
+from . import limits, replies
 
 MAX_STEPS = 8
 HIDDEN = {"place_order"}
@@ -48,8 +48,9 @@ def preview_text(p: dict) -> str:
 
 
 class Genie:
-    def __init__(self, shop, llm, mcp_url: str):
+    def __init__(self, shop, llm, mcp_url: str, transport=None):
         self.shop, self.llm, self.mcp_url = shop, llm, mcp_url
+        self.transport = transport  # in-process MCP, for serverless hosts
         self.sessions: dict[tuple, Session] = {}
 
     def reset(self, uid: int, token: str):
@@ -58,7 +59,8 @@ class Genie:
     async def run(self, uid: int, token: str, message: str):
         s = self.sessions.setdefault((uid, token), Session())
         try:
-            async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=60) as http:
+            async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=60,
+                                          transport=self.transport) as http:
                 async with Client(streamable_http_client(self.mcp_url, http_client=http)) as mcp:
                     async for event in self._turn(uid, s, mcp, message):
                         yield event
@@ -109,10 +111,20 @@ class Genie:
                 yield e
             return
 
+        if kind := replies.intent(message):
+            async for e in self._built_in(uid, s, mcp, kind):
+                yield e
+            return
+
         stated = limits.extract(message)
         if "exclude_allergens" in stated:
             stated["exclude_allergens"] = sorted(set(stated["exclude_allergens"]) | set(s.stated.get("exclude_allergens", [])))
         s.stated.update(stated)
+
+        if not self.llm.configured:
+            async for e in self._without_model(uid, s, mcp, message):
+                yield e
+            return
 
         listed = await mcp.list_tools()
         schemas = {t.name: t.input_schema for t in listed.tools}
@@ -165,6 +177,89 @@ class Genie:
                 yield self._show(s, preview)
                 return
         yield self._say(s, "I couldn't finish that. Could you narrow it down?")
+
+    async def _tool(self, mcp, name, args, out):
+        """Call a tool, yielding the trace events; the result is left in `out`."""
+        yield {"type": "tool_call", "name": name, "args": args}
+        out["data"], event = await self._call(mcp, name, args)
+        yield event
+
+    async def _built_in(self, uid, s, mcp, kind):
+        out: dict = {}
+        profile = self.shop.profile(uid)
+        fixed = {"greet": f"Hi {profile['name'] or 'there'}! What would you like to eat?",
+                 "thanks": "You're welcome. Enjoy your food!", "bye": "Bye! Come back when you're hungry.",
+                 "help": replies.HELP,
+                 "urgent": "If this is a medical emergency, call 112 now. The Emergency button at the top "
+                           "also has your saved contact.",
+                 "profile": f"Delivering to {profile['address'] or 'your saved location'}, {profile['city']}. "
+                            f"Diet: {profile['diet']}. Allergies: {', '.join(profile['allergens']) or 'none saved'}. "
+                            f"Budget: ₹{profile['budget']}. Change these under Profile."}
+        if kind in fixed:
+            yield self._say(s, fixed[kind])
+        elif kind == "clear":
+            self.shop.clear_cart(uid)
+            s.stated = {}
+            yield {"type": "cart", "cart": self.shop.view_cart(uid)}
+            yield self._say(s, "Your cart is empty now.")
+        elif kind == "cart":
+            async for e in self._tool(mcp, "view_cart", {}, out):
+                yield e
+            cart = out["data"]
+            yield {"type": "cart", "cart": cart}
+            lines = [f"{i['quantity']} × {i['name']}: ₹{i['line_total']}" for i in cart["items"]]
+            yield self._say(s, "\n".join(lines + [f"Total ₹{cart['total']}"]) if lines else "Your cart is empty.")
+        elif kind in ("track", "cancel"):
+            async for e in self._tool(mcp, "track_order", {}, out):
+                yield e
+            order = out["data"]
+            if "error" in order:
+                yield self._say(s, "You have no orders yet.")
+                return
+            if kind == "cancel":
+                async for e in self._tool(mcp, "cancel_order", {"order_id": order["order_id"]}, out):
+                    yield e
+                yield self._say(s, f"I couldn't cancel it: it is already {order['status'].replace('_', ' ').lower()}."
+                                if "error" in out["data"] else f"Cancelled your order from {order['restaurant']}.")
+            else:
+                yield self._say(s, f"Your order from {order['restaurant']} is "
+                                   f"{order['status'].replace('_', ' ').lower()} (₹{order['total']}).")
+        else:  # recommend or restaurants
+            rec = self.shop.recommend(uid) if kind == "recommend" else {"dish": None}
+            if rec["dish"]:
+                yield self._say(s, f"With your cart I'd add {rec['dish']['name']} (₹{rec['dish']['price']}). {rec['reason']}.")
+                return
+            async for e in self._tool(mcp, "search_restaurants", {"limit": 5}, out):
+                yield e
+            found = out["data"].get("restaurants", [])
+            lines = [f"• {r['name']}: {r['dishes'][0]['name']} ₹{r['dishes'][0]['price']}" for r in found]
+            yield self._say(s, "Open now:\n" + "\n".join(lines) if lines else
+                            "No restaurants are open for your settings right now.")
+
+    async def _without_model(self, uid, s, mcp, message):
+        order = replies.simple_order(message)
+        if not order:
+            yield self._say(s, "I can't understand free-form requests without a model key. " + replies.HELP
+                            + "\n• order masala dosa")
+            return
+        quantity, dish = order
+        out: dict = {}
+        async for e in self._tool(mcp, "search_restaurants", self._enforce(
+                {"query": dish}, s.stated, {"properties": {"diet": 1, "exclude_allergens": 1, "max_eta_mins": 1}}), out):
+            yield e
+        found = out["data"].get("restaurants", [])
+        if not found:
+            yield self._say(s, f"I couldn't find an open restaurant with a safe match for '{dish}'.")
+            return
+        args = {"dish_id": found[0]["dishes"][0]["dish_id"], "quantity": quantity, "mode": "set"}
+        async for e in self._tool(mcp, "add_to_cart", args, out):
+            yield e
+        if "error" in out["data"]:
+            yield self._say(s, out["data"]["error"])
+            return
+        yield {"type": "cart", "cart": out["data"]}
+        async for e in self._preview(s, mcp, dict(s.stated)):
+            yield e
 
     async def _preview(self, s, mcp, stated):
         yield {"type": "tool_call", "name": "preview_order", "args": stated}

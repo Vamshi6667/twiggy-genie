@@ -4,7 +4,10 @@ import contextlib
 import json
 import os
 import secrets
+import time
 from pathlib import Path
+
+import httpx2
 
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
@@ -26,18 +29,41 @@ def sse(event: dict) -> str:
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
 
-def create_app(db_path: str | None = None, base_url: str | None = None, llm=None) -> Starlette:
+NO_HOST_CHECK = TransportSecuritySettings(enable_dns_rebinding_protection=False)
+
+
+class PerRequestMCP:
+    """Serverless: no process-long session manager, so each stateless request gets its own."""
+
+    def __init__(self, shop, base):
+        self.shop, self.base = shop, base
+
+    async def __call__(self, scope, receive, send):
+        mcp = build_mcp(self.shop, self.base)
+        inner = mcp.streamable_http_app(stateless_http=True, json_response=True, transport_security=NO_HOST_CHECK)
+        async with mcp.session_manager.run():
+            await inner(scope, receive, send)
+
+
+def create_app(db_path: str | None = None, base_url: str | None = None, llm=None,
+               serverless: bool = False) -> Starlette:
     base = (base_url or os.getenv("PUBLIC_BASE_URL") or "http://127.0.0.1:8000").rstrip("/")
     shop = Commerce(DB(db_path))
-    mcp = build_mcp(shop, base)
     # Auth is a bearer header (no cookies), so DNS-rebinding host checks are not relied on.
-    mcp_app = mcp.streamable_http_app(stateless_http=True, transport_security=TransportSecuritySettings(
-        enable_dns_rebinding_protection=False))
-    genie = Genie(shop, llm or LLM.from_env(), mcp_url=os.getenv("MCP_URL", f"{base}/mcp"))
+    if serverless:
+        mcp, mcp_app = None, PerRequestMCP(shop, base)
+        genie = Genie(shop, llm or LLM.from_env(), mcp_url=f"{base}/mcp",
+                      transport=httpx2.ASGITransport(app=mcp_app))
+    else:
+        mcp = build_mcp(shop, base)
+        mcp_app = mcp.streamable_http_app(stateless_http=True, transport_security=NO_HOST_CHECK)
+        genie = Genie(shop, llm or LLM.from_env(), mcp_url=os.getenv("MCP_URL", f"{base}/mcp"))
 
     def api(fn, auth=True):
         async def endpoint(request: Request):
             try:
+                if serverless:
+                    shop.advance_orders()
                 uid = token = None
                 if auth:
                     token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
@@ -99,7 +125,10 @@ def create_app(db_path: str | None = None, base_url: str | None = None, llm=None
     def order_events(uid, _, __, request):
         async def stream():
             seen = {o["order_id"]: o["status"] for o in shop.orders(uid)}
-            while not await request.is_disconnected():
+            deadline = time.monotonic() + (25 if serverless else float("inf"))  # the page reconnects
+            while time.monotonic() < deadline and not await request.is_disconnected():
+                if serverless:
+                    shop.advance_orders()
                 for o in shop.orders(uid):
                     if seen.get(o["order_id"]) != o["status"]:
                         seen[o["order_id"]] = o["status"]
@@ -143,6 +172,9 @@ def create_app(db_path: str | None = None, base_url: str | None = None, llm=None
             while True:
                 shop.advance_orders()
                 await asyncio.sleep(1)
+        if serverless:
+            yield
+            return
         async with mcp.session_manager.run():
             task = asyncio.create_task(simulate())
             try:

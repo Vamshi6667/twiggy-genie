@@ -455,10 +455,12 @@ class Commerce:
         return f"{items} from {g.clean_text(self._restaurant(rows[0]['restaurant_id'])['name'])}"
 
     def advance_orders(self, now: float | None = None):
-        """Order-status simulator: one step per STEP_SECONDS."""
+        """Order-status simulator: one step per STEP_SECONDS, catching up after any gap."""
         now = now or time.time()
         with self.db.tx():
             for o in self.db.all("SELECT id,status,updated FROM orders WHERE status IN (?,?,?,?)", *FLOW[:4]):
-                if now - o["updated"] >= STEP_SECONDS:
+                at = FLOW.index(o["status"])
+                steps = min(int((now - o["updated"]) // STEP_SECONDS), len(FLOW) - 1 - at)
+                if steps > 0:
                     self.db.run("UPDATE orders SET status=?, updated=? WHERE id=?",
-                                FLOW[FLOW.index(o["status"]) + 1], now, o["id"])
+                                FLOW[at + steps], o["updated"] + steps * STEP_SECONDS, o["id"])
