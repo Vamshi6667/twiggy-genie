@@ -1,0 +1,1 @@
+Extract twiggy_genie_v1.zip into this folder, then delete twiggy.db (in the folder that has main.py) and run: python main.py
